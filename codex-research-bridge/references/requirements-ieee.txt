@@ -1,0 +1,5 @@
+# Python dependencies for md-to-word compilation and scripts/apply_ieee_twocolumn.py + render_docx_previews.py
+md-to-word-docx>=4.0.0
+python-docx>=1.1.0
+pymupdf>=1.24.0
+pywin32>=306; sys_platform == "win32"

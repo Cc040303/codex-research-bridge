@@ -1,0 +1,17 @@
+{
+  "x": "time",
+  "y": "angle",
+  "xlabel": "Time (s)",
+  "ylabel": "Angle (deg)",
+  "kind": "line",
+  "width_mm": 90,
+  "height_mm": 65,
+  "font": "DejaVu Sans",
+  "pt": 9,
+  "dpi": 600,
+  "formats": [
+    "pdf",
+    "svg",
+    "tif"
+  ]
+}

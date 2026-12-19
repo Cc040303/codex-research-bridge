@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Research Bridge"
+  short_description: "Check journal rules, format manuscripts and prepare figures"
+  default_prompt: "Use $codex-research-bridge to check the target journal and prepare my manuscript and scientific figures."

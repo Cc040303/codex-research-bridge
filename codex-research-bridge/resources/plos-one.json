@@ -1,0 +1,11 @@
+{
+  "journal": "PLOS ONE",
+  "source": "https://journals.plos.org/plosone/s/submission-guidelines",
+  "stage": "initial",
+  "columns": 1,
+  "continuous_lines": true,
+  "page_numbers": true,
+  "all_text": {
+    "spacing": 2
+  }
+}

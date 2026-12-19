@@ -1,0 +1,10 @@
+{
+  "journal": "JAMA",
+  "source": "https://jamanetwork.com/journals/jama/pages/instructions-for-authors",
+  "stage": "initial",
+  "all_text": {
+    "spacing": 2,
+    "align": "left",
+    "size_pt": 12
+  }
+}

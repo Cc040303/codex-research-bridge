@@ -1,0 +1,10 @@
+{
+  "journal": "Frontiers in Robotics and AI",
+  "source": "https://www.frontiersin.org/guidelines/author-guidelines",
+  "stage": "initial",
+  "continuous_lines": true,
+  "page_numbers": true,
+  "all_text": {
+    "spacing": 1
+  }
+}
