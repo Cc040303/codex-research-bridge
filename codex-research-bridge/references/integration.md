@@ -33,7 +33,7 @@ python scripts/bridge.py review --workspace "PROJECT" --base main
 
 程序调用时使用参数数组，关闭 stdin。没有 --brief 或 --prompt 时 exec 和 resume 读取 UTF-8 stdin 到 EOF。长文本避免放入命令行。超时从启动 Codex 子进程开始算，默认 900 秒。非 Git 项目确定可信后可显式加 --non-git。三项选择按本次调用传给 CLI，不修改全局配置。若要减少无关工具上下文，可自行配置专用 profile。
 
-正常调用的 stdout 是一行 UTF-8 JSON。成功含 ok、message、session_id、seconds、usage（若 CLI 提供）。check 只检查可执行文件和版本。--ephemeral 不提供续接 ID。失败看 error 与进程退出码，超时返回 124，参数语法错误返回 2 并输出到 stderr。报告路径由宿主写入，即使 Codex 只读也会按指定路径创建新文件。指定未占用路径，并避免让子任务写入同一个报告。不要将诊断日志直接发布。超时会尝试结束进程树，已写文件和外部作业可能仍存在。
+正常调用的 stdout 是一行 UTF-8 JSON。成功含 ok、message、session_id、seconds、usage（若 CLI 提供）。check 预检运行环境、组件和指定的项目文件，不发起模型推理。文件任务请先阅读[跨 Agent 文件核验](verification.md)。收到 partial（退出码 4）时应检查 issues 和已有成果，禁止自动重试。--ephemeral 不提供续接 ID。失败看 error 与进程退出码，超时返回 124，参数语法错误返回 2 并输出到 stderr。报告路径由宿主写入，即使 Codex 只读也会按指定路径创建新文件。指定未占用路径，并避免让子任务写入同一个报告。不要将诊断日志直接发布。超时会尝试结束进程树，已写文件和外部作业可能仍存在。
 
 ## MCP stdio
 
@@ -57,7 +57,7 @@ python -m venv .venv
 }
 ```
 
-先调用 codex_check 和 codex_options，用户选定后再调用 codex_run，参数示例为 `{"task":"列出测试入口"}`。只有启动时添加 --allow-write 且单次请求传 write=true 才可请求工作区写入。--non-git 可用于明确指定的非 Git 项目。审查通过 codex_review，默认查看尚未提交的改动，可选 commit 或 base。
+先调用 codex_check 和 codex_options，用户选定后再调用 codex_run，参数示例为 `{"task":"列出测试入口","files":true}`。只有启动时添加 --allow-write 且单次请求传 write=true 才可请求工作区写入。--non-git 可用于明确指定的非 Git 项目。审查通过 codex_review，默认查看尚未提交的改动，可选 commit 或 base。
 
 运行超过约 5 秒返回 pending 和 job_id。继续用 codex_status 查询，可传 wait_seconds（0 至 25）。单服务同一时刻接收一个运行任务，忙时拒绝新任务。完成后最多保留最近 32 条结果，服务重启会清空任务记录与允许续接的会话列表。不要在任务运行期间重启。跨服务或直接命令行没有共享锁。只读模式控制 Codex shell，不能替代操作系统隔离或宿主对外部工具的限制。只连接可信客户端。
 

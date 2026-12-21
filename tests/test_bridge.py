@@ -82,6 +82,20 @@ class Adapter(unittest.TestCase):
             self.assertIn(flag, json.loads(r["message"])[1])
         self.assertFalse(self.run_task("review",write=True)["ok"])
 
+    def test_partial_report(self):
+        report = self.root / "unverified.md"
+        result = self.run_task(prompt="ok", files=True, output=report)
+        self.assertEqual(result["status"], "partial")
+        self.assertFalse(result["ok"])
+        self.assertFalse(report.exists())
+
+    def test_journal_search_modes(self):
+        for offline, mode in [(False, "live"), (True, "disabled")]:
+            result = self.run_task(prompt="check", journal="PLOS ONE", stage="initial", offline=offline)
+            text, args = json.loads(result["message"])
+            self.assertIn("PLOS ONE", text)
+            self.assertIn("web_search=" + json.dumps(mode), args)
+
     def test_timeout(self):
         self.assertTrue(self.run_task(prompt="slow",timeout=1)["timeout"])
 

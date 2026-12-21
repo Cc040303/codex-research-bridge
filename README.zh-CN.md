@@ -16,6 +16,17 @@ python codex-research-bridge/scripts/bridge.py exec --journal "Science Robotics"
 
 在终端依次选择三个选项并确认，输入 `q` 可取消。聊天助手应先展示当前账号的可选组合，等用户选定后再传入三个参数和 `--confirmed`。快速模式可能增加额度消耗。未确认时，非交互调用返回 `selection_required` 和退出码 3。
 
+## 跨 Agent 文件核验
+
+请在实际调用 Codex 的环境中执行。以下示例从仓库根目录运行。
+
+```sh
+python codex-research-bridge/scripts/bridge.py check --input README.zh-CN.md
+python codex-research-bridge/scripts/bridge.py exec --input README.zh-CN.md --prompt "读取这份说明，概括安装步骤。"
+```
+
+第一条只做本地预检。第二条等你选定模型、思考强度和速率后，在同一次任务中核对文件读取结果。生成新文件时加上 `--expect` 和目标相对路径，并按需授权写入。工具报错、文件缺失或内容未变均会返回非零退出码。详见[跨 Agent 核查和排障](codex-research-bridge/references/verification.md)。
+
 ## 让助手处理实际稿件
 
 > 使用 codex-research-bridge，把现有双栏稿转投 PLOS ONE。按官网区分初投要求和出版要求，保留全部原图和参考文献。输出新稿、可编辑图源文件及附有出处的核查表。
@@ -34,11 +45,12 @@ python codex-research-bridge/scripts/bridge.py exec --journal "Science Robotics"
 核心桥接仅依赖 Python 标准库和本地 Codex CLI。可选依赖包括 MCP 1.x、python-docx 1.2、Matplotlib 3.8+ 和 Pillow。模型列表依赖 CLI 的 app-server 接口。
 
 ```sh
+python tests/test_evidence.py
 python tests/test_bridge.py
 python tests/test_jobs.py
 python tests/test_mcp.py
 ```
 
-第一项使用模拟 CLI。后两项需要 MCP SDK，最后一项还需要已登录的本机 CLI，仅读取可用选项并测试未确认请求。
+前两项在本地离线运行。Windows 下可另用 Node.js、PowerShell 7 和 MCP SDK 运行 `python tests/test_routes_windows.py` 测试三种入口。上述命令中的后两项需要 MCP SDK，最后一项还需要已登录的本机 CLI，仅读取可用选项并测试未确认请求。
 
 基于 [Codex Bridge](https://github.com/Cc040303/antigravity-codex-work-skill) 开发，沿用 [MIT 许可证](LICENSE)。

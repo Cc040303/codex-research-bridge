@@ -23,6 +23,17 @@ python codex-research-bridge/scripts/bridge.py exec --journal "Science Robotics"
 
 Choose by number in the terminal and confirm, or enter `q` to cancel. Noninteractive hosts must present the account catalog and pass the user's choices with `--model`, `--effort`, `--tier` and `--confirmed`. Missing confirmation returns exit code 3. Fast service may consume extra usage. The CLI must support the app-server model catalog.
 
+## Verify file work across agents
+
+Run the check in the same worker that will run Codex. In the repository root, try
+
+```sh
+python codex-research-bridge/scripts/bridge.py check --input README.md
+python codex-research-bridge/scripts/bridge.py exec --input README.md --prompt "Read the README and summarize the installation steps."
+```
+
+The first command checks the local environment without a model call. The second asks for a model, effort and speed, then verifies access to the actual file in that turn. For generated files add `--expect` with a fresh relative output path and authorize writes. Missing or stale files and failed tool calls return a nonzero exit code even if a reply arrives. See [worker diagnostics, MCP examples and result states](codex-research-bridge/references/verification.md).
+
 ## Integration
 
 For MCP stdio install `mcp>=1.20,<2` and run `python codex-research-bridge/scripts/server.py --workspace PROJECT`. Call codex_options before codex_run or codex_review. Poll pending jobs with codex_status. Writes require server and request opt-in. The legacy PowerShell exec wrapper defaults to workspace write.
@@ -31,6 +42,6 @@ See the [workflow](codex-research-bridge/references/workflow.md) for sourcing, e
 
 ## Tests
 
-Run `python tests/test_bridge.py` for mocked CLI checks. With the MCP SDK installed, run `python tests/test_jobs.py` and `python tests/test_mcp.py`. The latter needs a signed-in CLI for account discovery and checks that unconfirmed jobs stop before inference.
+Run `python tests/test_bridge.py` and `python tests/test_evidence.py` for offline checks. On Windows with Node.js, PowerShell 7 and the MCP SDK, run `python tests/test_routes_windows.py` for simulated cross-client failures and read verification. With the MCP SDK installed, run `python tests/test_jobs.py` and `python tests/test_mcp.py`. The latter needs a signed-in CLI for account discovery and checks that unconfirmed jobs stop before inference.
 
 Derived from [Codex Bridge](https://github.com/Cc040303/antigravity-codex-work-skill). [MIT license](LICENSE).

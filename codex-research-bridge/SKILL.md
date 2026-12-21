@@ -7,6 +7,14 @@ description: "Use a local Codex CLI from any agent for journal-specific scientif
 
 If already running as CODEX_BRIDGE_CHILD, execute the supplied task directly without delegation.
 
+## Check the worker and verify delivery
+
+Run `python "<skill>/scripts/bridge.py" check --workspace "<project>"` or `codex_check` in the actual worker before file work. Include the same required paths, capabilities and profile as the intended run. Check the runtime hints. Login, a version string and a conversational answer cannot establish file access. For Muse, containers, WSL and remote clients verify the project mount in that worker. See [worker checks and troubleshooting](references/verification.md).
+
+On each check, exec or resume, pass each essential relative project file as `--input` and each required deliverable as `--expect`. Use `--files` for directory-only work. Select `--require` only for dependencies the chosen method needs. MCP equivalents are inputs, expect, require (arrays) and files (boolean). Use fresh output paths and explicit write authorization. Do not send private data to an unauthorized service. Each input is challenged in the same model turn.
+
+Inspect status, issues, artifacts and model_file_access. Stop on blocked, failed or partial. Report the cause and any recoverable outputs. Do not automatically launch another paid call. A replied status confirms a reply only. For checked, independently inspect the actual outputs, data provenance, numbers, citations and rendered pages before claiming completion.
+
 ## Ask before every model run
 
 Before each exec, resume or review, call this installation's MCP `codex_options()` or run `python "<skill>/scripts/bridge.py" options --workspace "<project>"` with the same profile and identity as execution. These lookups start no model turn. Never use a different bridge server lacking this step.
@@ -27,7 +35,7 @@ python "<skill>/scripts/bridge.py" exec --workspace "<project>" --journal "PLOS 
 MCP equivalent on this skill's server, using codex_run
 
 ```json
-{"journal":"Nature Communications","article_type":"Article","stage":"initial","task":"Check author guidelines, layout and artwork for draft.docx. Return evidence and gaps."}
+{"journal":"Nature Communications","article_type":"Article","stage":"initial","inputs":["draft.docx"],"task":"Check author guidelines, layout and artwork for draft.docx. Return evidence and gaps."}
 ```
 
 Use --offline or offline=true for local guidance only. This disables native search and instructs the worker to avoid external lookups. Codex itself still needs its backend. Never send sensitive data to a disallowed service. When no journal is specified and none is needed, supply relevant workflow details in the brief. Do not invent a target. For hosts without skill loading use the same CLI or MCP service directly.

@@ -5,6 +5,7 @@ param(
   [string]$ReasoningEffort, [string]$ServiceTier,
   [ValidateSet("read-only","workspace-write")][string]$Sandbox = "workspace-write",
   [string]$Commit = "HEAD", [int]$Timeout = 900,
+  [string[]]$InputFile, [string[]]$Expect, [string[]]$Require, [switch]$Files,
   [switch]$Confirmed, [switch]$NonGit
 )
 $ErrorActionPreference = "Stop"
@@ -21,5 +22,9 @@ if ($Model) { $parameters += @("--model",$Model) }
 if ($ReasoningEffort) { $parameters += @("--effort",$ReasoningEffort) }
 if ($ServiceTier) { $parameters += @("--tier",$ServiceTier) }
 if ($Confirmed) { $parameters += "--confirmed" }
+foreach ($item in $InputFile) { $parameters += @("--input",$item) }
+foreach ($item in $Expect) { $parameters += @("--expect",$item) }
+foreach ($item in $Require) { $parameters += @("--require",$item) }
+if ($Files) { $parameters += "--files" }
 & python @parameters
 exit $LASTEXITCODE

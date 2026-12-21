@@ -17,6 +17,10 @@ async def main():
             await session.initialize()
             names = {tool.name for tool in (await session.list_tools()).tools}
             assert names == {"codex_options","codex_check","codex_run","codex_review","codex_status"}, names
+            check = (await session.call_tool("codex_check", {"inputs":["missing.csv"]})).structuredContent
+            assert check["status"] == "blocked" and not check["ok"],check
+            check = (await session.call_tool("codex_check", {"expect":["new.pdf"]})).structuredContent
+            assert check["status"] == "blocked" and not check["ok"],check
             catalog = (await session.call_tool("codex_options", {})).structuredContent
             assert catalog["ok"] and catalog["models"], catalog
             print("MCP models",len(catalog["models"]))
@@ -31,7 +35,7 @@ async def main():
                                    ("codex_run", {"task":"test","session_id":"other"}, False),
                                    ("codex_status", {"job_id":"other"}, False)]:
                 r = await session.call_tool(name, args)
-                print(name, r.structuredContent)
+                print(name, r.structuredContent.get("status"))
                 assert not r.isError and r.structuredContent["ok"] == ok
 
 if __name__ == "__main__":

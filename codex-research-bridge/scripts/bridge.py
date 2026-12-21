@@ -3,7 +3,6 @@ import argparse
 import json
 import os
 from pathlib import Path
-import re
 import shutil
 import signal
 import subprocess as sp
@@ -11,6 +10,10 @@ import sys
 import tempfile
 import time
 import uuid
+
+from evidence import Evidence
+from outcome import collect, safe_error
+from runtime_check import environment, inspect_runtime
 
 WIN = os.name == "nt"
 
@@ -65,10 +68,22 @@ def stop(proc):
 def dispatch(mode, workspace=".", prompt="", write=False, timeout=900,
              session=None, commit=None, base=None, model=None, effort=None,
              tier=None, non_git=False, ephemeral=False, output=None, profile=None, journal="", article_type="", stage="initial", offline=False,
-             confirmed=False, interactive=False):
+             confirmed=False, interactive=False, inputs=(), expect=(), require=(), files=False):
     start = time.monotonic()
+    launched = False
     try:
-        root = Path(workspace).resolve(strict=True)
+        try:
+            root = Path(workspace).resolve(strict=True)
+        except (OSError, RuntimeError) as exc:
+            raise ValueError("Workspace unavailable. Check the mount in this worker.") from exc
+        inputs, expect, require = inputs or (), expect or (), require or ()
+        file_job = bool(files or inputs or expect or write or mode == "review")
+        if mode in ("options", "review") and (inputs or expect):
+            raise ValueError("Use exec, resume or check for file contracts.")
+        if expect and mode != "check" and not write:
+            raise ValueError("Expected workspace outputs require authorized --write.")
+        if mode == "options" and (files or require):
+            raise ValueError("Use check to inspect the worker.")
         if not root.is_dir() or timeout <= 0 or mode not in ("check", "options", "exec", "review", "resume"):
             raise ValueError("Invalid workspace, timeout or mode")
         if (article_type or stage != "initial" or offline) and not journal.strip():
@@ -81,16 +96,28 @@ def dispatch(mode, workspace=".", prompt="", write=False, timeout=900,
             if prompt.strip():
                 from journal import prepare
                 prompt = prepare(journal, article_type, stage, offline, prompt, write)
-        cmd = locate()
+        try:
+            cmd = locate()
+        except (ValueError, OSError) as exc:
+            return dict(ok=False, status="blocked", runtime=environment(), error=safe_error(exc))
         if mode == "check":
-            p = sp.run(cmd + ["--version"], capture_output=True, timeout=10, stdin=sp.DEVNULL)
-            return dict(ok=p.returncode == 0, cli=cmd, version=p.stdout.decode().strip(),
-                        error=p.stderr.decode(errors="replace")[-500:] if p.returncode else None)
+            version = sp.run(cmd + ["--version"], cwd=root, capture_output=True, timeout=10, stdin=sp.DEVNULL)
+            runtime = inspect_runtime(cmd, root, profile, require, file_job, bool(write or expect))
+            problems = runtime["blockers"]
+            if version.returncode:
+                problems.append("Cannot run CLI version check. Verify CODEX_BIN.")
+            try:
+                Evidence(root, inputs, expect)
+            except (ValueError, OSError, RuntimeError) as exc:
+                problems.append(safe_error(exc))
+            return dict(ok=not problems, status="blocked" if problems else "preflight",
+                        cli=cmd, version=version.stdout.decode(errors="replace").strip()[:160],
+                        runtime=runtime, error=" ".join(problems) or None)
         if os.getenv("CODEX_BRIDGE_CHILD"):
             raise ValueError("Nested bridge calls disabled")
         from selection import discover, choose
         if mode == "options":
-            return dict(ok=True, models=discover(cmd, root, profile))
+            return dict(ok=True, status="options", models=discover(cmd, root, profile))
         if mode == "review":
             if write or prompt or non_git or (commit and base):
                 raise ValueError("Review is read-only and requires one Git target")
@@ -103,11 +130,20 @@ def dispatch(mode, workspace=".", prompt="", write=False, timeout=900,
         target = Path(output).absolute() if output else None
         if target and (target.exists() or target.is_symlink()):
             raise ValueError("Output exists. Choose a fresh report path.")
+        if target and any(target.resolve() == (root / name).resolve() for name in expect):
+            raise ValueError("Use a separate path for --output and --expect.")
+        evidence = Evidence(root, inputs, expect)
         selected = choose(discover(cmd, root, profile), model, effort, tier, confirmed, interactive)
         if not selected["ok"]:
-            return selected
+            return dict(selected, status="selection_required")
         choice = selected["selection"]
         model, effort, tier = choice["model"], choice["effort"], choice["tier"]
+        runtime = inspect_runtime(cmd, root, profile, require, file_job, write)
+        if runtime["blockers"]:
+            return dict(ok=False, status="blocked", runtime=runtime, error=" ".join(runtime["blockers"]))
+        if files and mode != "review":
+            prompt += "\n\nUse local project tools. If unable to access the workspace, report the failure."
+        prompt += evidence.instructions()
         if target:
             target.parent.mkdir(parents=True, exist_ok=True)
         cmd += ["exec", "-C", str(root), "-s", "workspace-write" if write else "read-only", "--json"]
@@ -134,54 +170,31 @@ def dispatch(mode, workspace=".", prompt="", write=False, timeout=900,
         with tempfile.TemporaryFile() as events, tempfile.TemporaryFile() as err:
             proc = sp.Popen(cmd, cwd=root, env=env, stdin=sp.PIPE, stdout=events, stderr=err,
                             start_new_session=not WIN)
+            launched = True
             try:
                 proc.communicate(prompt.encode("utf-8"), timeout=timeout)
             except BaseException:
                 stop(proc)
                 raise
-            events.seek(0)
-            reply = failure = diagnostic = ""
-            usage = None
-            for line in events:
+            result = collect(events, err, proc.returncode, session, ephemeral, evidence,
+                             require_tools=file_job and not (inputs or expect))
+            result.update(selection=choice, runtime=runtime, seconds=round(time.monotonic()-start, 3))
+            if inputs:
+                runtime["model_file_access"] = result["model_file_access"]
+            if result["ok"] and target:
                 try:
-                    event = json.loads(line)
-                except (UnicodeError, ValueError):
-                    continue
-                if not isinstance(event, dict):
-                    continue
-                kind = event.get("type")
-                if kind == "thread.started":
-                    session = event.get("thread_id")
-                elif kind == "turn.completed":
-                    usage = event.get("usage")
-                elif kind == "turn.failed":
-                    failure = str(event.get("error") or "turn.failed")
-                elif kind == "item.completed":
-                    item = event.get("item") or {}
-                    if item.get("type") == "agent_message":
-                        reply = item.get("text", "")
-                elif kind == "error" and not failure:
-                    diagnostic = event.get("message")
-            result = dict(ok=False, selection=choice, exit_code=proc.returncode, session_id=None if ephemeral else session,
-                          usage=usage, seconds=round(time.monotonic()-start, 3))
-            if proc.returncode or failure or not reply.strip():
-                err.seek(max(0, err.tell()-1500))
-                msg = failure or diagnostic or err.read().decode(errors="replace") or "No final message"
-                result["error"] = re.sub(r"(?i)(bearer\s+|sk-)[\w.-]+", "[redacted]", str(msg)[-1200:])
-            else:
-                result.update(ok=True, message=reply)
-                if target:
-                    try:
-                        with target.open("x", encoding="utf-8") as out:
-                            out.write(reply)
-                        result["output"] = str(target)
-                    except OSError as e:
-                        result.update(ok=False, error=f"Task completed, report save failed: {e}")
+                    if not result.get("message"):
+                        raise OSError("No report text received")
+                    with target.open("x", encoding="utf-8") as out:
+                        out.write(result.get("message", ""))
+                    result["output"] = str(target)
+                except OSError as exc:
+                    result.update(ok=False, status="partial", error=f"Task returned, report save failed: {exc}")
             return result
     except sp.TimeoutExpired:
-        return dict(ok=False, error="Timeout. Inspect partial changes before retrying.", timeout=True)
-    except (ValueError, OSError) as e:
-        return dict(ok=False, error=str(e))
+        return dict(ok=False, status="failed", error="Timeout. Inspect partial changes before retrying.", timeout=True)
+    except (ValueError, OSError, RuntimeError) as exc:
+        return dict(ok=False, status="failed" if launched else "blocked", error=safe_error(exc))
 
 
 def main():
@@ -198,6 +211,10 @@ def main():
         p.add_argument("--" + flag)
     for flag in ("write", "non-git", "ephemeral"):
         p.add_argument("--" + flag, action="store_true")
+    p.add_argument("--files", action="store_true", help="Require local tool evidence for file-oriented work")
+    p.add_argument("--input", dest="inputs", action="append", help="Relative input to verify in this turn, repeatable")
+    p.add_argument("--expect", action="append", help="New or changed workspace output, repeatable")
+    p.add_argument("--require", action="append", help="Required worker capability, repeatable")
     p.add_argument("--timeout", type=int, default=900)
     p.add_argument("--confirmed", action="store_true",
                    help="Only after user selected all three current account options for this invocation")
@@ -221,9 +238,15 @@ def main():
                 a["prompt"] = ""
         result = dispatch(**a, interactive=sys.stdin.isatty() and sys.stderr.isatty())
     except (ValueError, OSError) as e:
-        result = dict(ok=False, error=str(e))
+        result = dict(ok=False, status="blocked", error=safe_error(e))
     sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False) + "\n").encode())
-    return 0 if result["ok"] else 3 if result.get("selection_required") else 124 if result.get("timeout") else 1
+    if result["ok"]:
+        return 0
+    if result.get("timeout"):
+        return 124
+    if result.get("selection_required"):
+        return 3
+    return 4 if result.get("status") == "partial" else 1
 
 
 if __name__ == "__main__":
