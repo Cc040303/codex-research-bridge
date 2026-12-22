@@ -18,7 +18,7 @@ sessions = {}
 @server.tool()
 def codex_check(inputs: list[str] | None = None, expect: list[str] | None = None,
                 require: list[str] | None = None, files: bool = False) -> dict[str, object]:
-    """Check the worker and relative project paths without calling a model. Does not verify model access."""
+    """Check project paths without a model. May install a verified private Codex CLI unless repair is disabled."""
     report = dispatch("check", root, inputs=inputs, expect=expect, require=require, files=files)
     if expect and not args.allow_write:
         report.update(ok=False, status="blocked", error="This server is read-only.")
@@ -27,7 +27,7 @@ def codex_check(inputs: list[str] | None = None, expect: list[str] | None = None
 
 @server.tool()
 def codex_options() -> dict[str, object]:
-    """List the local account's models, efforts and speeds. Present them and wait for the user's choice."""
+    """May repair the CLI. List account models, efforts and speeds. Present them and wait for the user's choice."""
     return dispatch("options", root)
 
 

@@ -1,0 +1,44 @@
+{
+  "darwin-arm64": {
+    "files": {
+      "package/vendor/aarch64-apple-darwin/bin/codex": "dff4bebb18d09865a49a8175b4872cbeebeef752e60cdce0d061fa94ad5ab7bf",
+      "package/vendor/aarch64-apple-darwin/bin/codex-code-mode-host": "688664cd7a94fd10e14f5620356fef2114141ddd419e0da50c7d6aacffd332cf"
+    },
+    "integrity": "sha512-JOzMa/uSwC1HH4qnyNtWF9Mr5cwjF1ZEyC+JlahIja13aBw8K1rEKdSJhYSUddG2aprUwlaIPHAtjs8QSQjnMg=="
+  },
+  "darwin-x64": {
+    "files": {
+      "package/vendor/x86_64-apple-darwin/bin/codex": "0dc1100426aba1eaa168a979a71940ee48cdae25e7faa22d1ab2513b70eefc7b",
+      "package/vendor/x86_64-apple-darwin/bin/codex-code-mode-host": "f8f8c538e8313af9db7c3957c24e0944ba393f961e011e61db2f7f8338d9bf0e"
+    },
+    "integrity": "sha512-k0UcN5+YNcOD7MsRSP8mhhKRid82/rRrsIRgEmxRv2rm6pek7rOQVFe7uwWyCLpQPQt+H2xpKC+u1oYSHaNSkQ=="
+  },
+  "linux-arm64": {
+    "files": {
+      "package/vendor/aarch64-unknown-linux-musl/bin/codex": "ee3d5dc0b4aa3dd3ad758d580b91dac0e88a464d24e49c4e506d965969bbf6ac",
+      "package/vendor/aarch64-unknown-linux-musl/bin/codex-code-mode-host": "daaa67b565c1e8480b94f6f23565c1d7e4cb349f11cb8f63fff37f8cee8e6e84"
+    },
+    "integrity": "sha512-lC8ru79BqsM45MgS5GD7oRYKucRp7KrKrSPkk9WMecOZPJ2M9HQc/RAHn7kujvevS5UDQG1d+eBAExAvL9jTzg=="
+  },
+  "linux-x64": {
+    "files": {
+      "package/vendor/x86_64-unknown-linux-musl/bin/codex": "edfc602904a8b44824d8741ee1c38574ba880734157e17181de72aa56deac316",
+      "package/vendor/x86_64-unknown-linux-musl/bin/codex-code-mode-host": "f7d8d2508f4c757b712ba736579b95d3249b602245136760cd95770cd21d9fec"
+    },
+    "integrity": "sha512-4+3scHuHLyLkwveuIEifTvBeNJq+P66Y1S/e/b6DhJ07egobs0yjfLqDt4eLgrKHqGjjZOZGPC7D6ExlGWBMqA=="
+  },
+  "win32-arm64": {
+    "files": {
+      "package/vendor/aarch64-pc-windows-msvc/bin/codex-code-mode-host.exe": "8b8ddb7e6cb568dfa9933e60a8bc58c9455ede40df0c6839f9cc46741b7e23c4",
+      "package/vendor/aarch64-pc-windows-msvc/bin/codex.exe": "324271badd93dfeec8e27adf65f393e9d8a9b8def4bc6ffacfae9635f81dc10c"
+    },
+    "integrity": "sha512-qD1noukqopmXQG7PXztLkEGFQGVZGck+AsR5wOgyzHL3nmSHzTkD58IEh1eFwHCOuj4fYcTdLDno6lqc1d51hQ=="
+  },
+  "win32-x64": {
+    "files": {
+      "package/vendor/x86_64-pc-windows-msvc/bin/codex-code-mode-host.exe": "99dda69333934211bbe36af14bd281dfd9627f82926bb383dd48d40758217cfa",
+      "package/vendor/x86_64-pc-windows-msvc/bin/codex.exe": "a6820f2e507da17ca63f7d27b0ab1dae8481895f99f8f3192924c6c0fddd2213"
+    },
+    "integrity": "sha512-+5PWoSzczP4pq5IiBTSSyQme0kbpYBRYqKbpZ8lxkH3InEa93WlHhYEAJ/yWem1zE2/YboHeF4hgoSC8Aj+mdg=="
+  }
+}

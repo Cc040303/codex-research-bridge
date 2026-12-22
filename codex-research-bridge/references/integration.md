@@ -3,10 +3,16 @@
 ## 选择一种方式
 
 - 支持 SKILL.md 的宿主可把整个 codex-research-bridge 文件夹放入其技能目录，再按宿主要求刷新。脚本路径相对于技能目录。
-- 能执行进程的 Agent 或 CI 可以直接调用 bridge.py。需要 Python 3.10+ 和可用的本地 Codex CLI。核心仅使用标准库。
+- 能执行进程的 Agent 或 CI 可以直接调用 bridge.py。需要 Python 3.10+，通过预检定位或安装 Codex CLI。核心仅使用标准库。
 - 支持 MCP stdio 的宿主可以运行 server.py。每个项目启动一个服务，使用对应的操作系统账户。仅有网页对话功能的客户端需要额外的本地执行端。
 
 每个用户在自己的终端完成 Codex 登录。默认继承启动进程的 PATH、CODEX_HOME、代理、模型和其他环境设置。可在各宿主独立设置 CODEX_BIN 为可信可执行文件绝对路径，CODEX_HOME 指向各自已配置的目录。共用同一环境会共用身份。隔离不同用户时使用不同系统账户，避免传入不需要的密钥。不要将登录文件打包或提交。若使用 npm 的 Windows 启动器，需要 node.exe 能从 PATH 找到。
+
+## 自动查找与安装
+
+在实际运行 Agent 的环境执行 `python scripts/bridge.py check --files`。若 CLI 缺失或原生 codex 已启用 code_mode_host 但找不到可执行组件，程序会优先复用通过校验的本地版本，否则从官方 npm 源下载固定版本并安装到用户目录下的 `.codex-research-bridge`。不会替换系统 CLI 或修改 PATH。首次安装请预留约 1 GB 空间。多个 Agent 同时安装时，遇到安装锁的 Agent 稍后只需重新预检。
+
+`runtime.repair` 的值为 `reused` 时表示复用，为 `installed` 时表示新安装。查看 `runtime.entry` 确认实际使用的路径。若需要登录，请用户使用该路径在当前环境完成登录。禁止搬运登录文件。宿主限制下载时，在启动 CLI 或 MCP 前设置 `CODEX_BRIDGE_REPAIR=local`。设为 `off` 可完全禁用自动修复。
 
 ## 每次运行前选择模型、思考强度和速率
 

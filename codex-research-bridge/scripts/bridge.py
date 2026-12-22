@@ -18,6 +18,10 @@ from runtime_check import environment, inspect_runtime
 WIN = os.name == "nt"
 
 
+class MissingCLI(ValueError):
+    pass
+
+
 def locate():
     pinned = os.getenv("CODEX_BIN")
     if pinned:
@@ -38,7 +42,7 @@ def locate():
         else:
             path = None
         if not path:
-            raise ValueError("Codex unavailable. Set CODEX_BIN to its absolute path.")
+            raise MissingCLI("Codex unavailable. Set CODEX_BIN to its absolute path.")
     if WIN and path.suffix.lower() != ".exe":
         js = path.parent / "node_modules/@openai/codex/bin/codex.js"
         node = shutil.which("node.exe")
@@ -96,13 +100,39 @@ def dispatch(mode, workspace=".", prompt="", write=False, timeout=900,
             if prompt.strip():
                 from journal import prepare
                 prompt = prepare(journal, article_type, stage, offline, prompt, write)
+        if os.getenv("CODEX_BRIDGE_CHILD") and mode != "check":
+            raise ValueError("Nested bridge calls disabled")
+        runtime = environment()
+        allow_repair = (os.getenv("CODEX_BRIDGE_REPAIR", "auto") in ("auto", "local")
+                        and not os.getenv("CODEX_BRIDGE_CHILD"))
+        action = None
         try:
-            cmd = locate()
-        except (ValueError, OSError) as exc:
-            return dict(ok=False, status="blocked", runtime=environment(), error=safe_error(exc))
+            try:
+                cmd = locate()
+            except MissingCLI:
+                if not allow_repair:
+                    raise
+                from repair import recover
+                cmd, action = recover(root, offline)
+            # Keep the model selection gate ahead of subprocesses for custom launchers.
+            native = Path(cmd[-1]).name.lower() in ("codex", "codex.exe")
+            if mode == "check" or native or action:
+                runtime = inspect_runtime(cmd, root, profile, require, file_job, bool(write or expect))
+                if (allow_repair and not action and native and not runtime["launcher"]
+                        and runtime["host_feature"] == "true" and runtime["host_status"] != "present"):
+                    from repair import recover
+                    previous = runtime["entry"]
+                    cmd, action = recover(root, offline)
+                    runtime = inspect_runtime(cmd, root, profile, require, file_job, bool(write or expect))
+                    runtime.update(original_entry=previous, pinned=False)
+                if action:
+                    runtime["repair"] = action
+                    if runtime["host_status"] != "present":
+                        raise ValueError("Replacement Codex failed host preflight")
+        except (ValueError, OSError, RuntimeError) as exc:
+            return dict(ok=False, status="blocked", runtime=runtime, error=safe_error(exc))
         if mode == "check":
             version = sp.run(cmd + ["--version"], cwd=root, capture_output=True, timeout=10, stdin=sp.DEVNULL)
-            runtime = inspect_runtime(cmd, root, profile, require, file_job, bool(write or expect))
             problems = runtime["blockers"]
             if version.returncode:
                 problems.append("Cannot run CLI version check. Verify CODEX_BIN.")
@@ -113,11 +143,9 @@ def dispatch(mode, workspace=".", prompt="", write=False, timeout=900,
             return dict(ok=not problems, status="blocked" if problems else "preflight",
                         cli=cmd, version=version.stdout.decode(errors="replace").strip()[:160],
                         runtime=runtime, error=" ".join(problems) or None)
-        if os.getenv("CODEX_BRIDGE_CHILD"):
-            raise ValueError("Nested bridge calls disabled")
         from selection import discover, choose
         if mode == "options":
-            return dict(ok=True, status="options", models=discover(cmd, root, profile))
+            return dict(ok=True, status="options", models=discover(cmd, root, profile), repair=action)
         if mode == "review":
             if write or prompt or non_git or (commit and base):
                 raise ValueError("Review is read-only and requires one Git target")
@@ -138,7 +166,8 @@ def dispatch(mode, workspace=".", prompt="", write=False, timeout=900,
             return dict(selected, status="selection_required")
         choice = selected["selection"]
         model, effort, tier = choice["model"], choice["effort"], choice["tier"]
-        runtime = inspect_runtime(cmd, root, profile, require, file_job, write)
+        if "blockers" not in runtime:
+            runtime = inspect_runtime(cmd, root, profile, require, file_job, write)
         if runtime["blockers"]:
             return dict(ok=False, status="blocked", runtime=runtime, error=" ".join(runtime["blockers"]))
         if files and mode != "review":
@@ -198,7 +227,9 @@ def dispatch(mode, workspace=".", prompt="", write=False, timeout=900,
 
 
 def main():
-    p = argparse.ArgumentParser(allow_abbrev=False)
+    p = argparse.ArgumentParser(allow_abbrev=False, description=(
+        "Missing CLI or required host triggers private installation. "
+        "Set CODEX_BRIDGE_REPAIR=local for local lookup only, off to disable."))
     p.add_argument("mode", choices=["check", "options", "exec", "review", "resume"])
     p.add_argument("--workspace", default=".")
     source = p.add_mutually_exclusive_group()

@@ -6,6 +6,8 @@
 
 ## 从一个投稿问题开始
 
+缺少 CLI 或已启用的 code-mode host 组件时，桥接器会先查找能通过校验的本地版本，找不到时单独安装 OpenAI 官方 Codex 0.179.0。支持 Windows、Linux 和 macOS 的 x64、ARM64 平台。安装使用 Python 标准库，无需 npm 或管理员权限。设置 `CODEX_BRIDGE_REPAIR=local` 可禁止下载，设为 `off` 可关闭修复。详见[预检与存储说明](codex-research-bridge/references/verification.md)。
+
 安装 Python 3.10+ 和 [Codex CLI](https://developers.openai.com/codex/cli/)，在本机完成登录。把仓库内的 [codex-research-bridge](codex-research-bridge) 文件夹复制到宿主的技能目录，或直接在仓库根目录运行以下命令。
 
 ```sh

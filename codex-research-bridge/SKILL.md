@@ -9,6 +9,8 @@ If already running as CODEX_BRIDGE_CHILD, execute the supplied task directly wit
 
 ## Check the worker and verify delivery
 
+The bridge may install a private official CLI during check, options or task setup. Follow the worker's software and network permissions. Set CODEX_BRIDGE_REPAIR=local before starting the worker when downloads are disallowed, or off to preserve the exact original CLI. In offline workflows use local for **all** steps, including check and options. Never grant extra permissions yourself. Tell the user when runtime.repair reports installed or reused. Preserve the same account and never auto-retry a model turn.
+
 Run `python "<skill>/scripts/bridge.py" check --workspace "<project>"` or `codex_check` in the actual worker before file work. Include the same required paths, capabilities and profile as the intended run. Check the runtime hints. Login, a version string and a conversational answer cannot establish file access. For Muse, containers, WSL and remote clients verify the project mount in that worker. See [worker checks and troubleshooting](references/verification.md).
 
 On each check, exec or resume, pass each essential relative project file as `--input` and each required deliverable as `--expect`. Use `--files` for directory-only work. Select `--require` only for dependencies the chosen method needs. MCP equivalents are inputs, expect, require (arrays) and files (boolean). Use fresh output paths and explicit write authorization. Do not send private data to an unauthorized service. Each input is challenged in the same model turn.

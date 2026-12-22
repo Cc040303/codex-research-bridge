@@ -13,6 +13,8 @@ Codex Research Bridge lets AI agents use your own Codex CLI to prepare a manuscr
 
 ## Quick start
 
+The bridge can recover a missing CLI or required code-mode host automatically. It looks for a verified local pair first, then installs a private copy of OpenAI Codex 0.179.0 for Windows, Linux or macOS on x64 or ARM64. Python handles installation without npm or administrator access. Set `CODEX_BRIDGE_REPAIR=local` to prevent downloads or `off` to disable recovery. See [verification and storage](codex-research-bridge/references/verification.md).
+
 Use Python 3.10+ and a signed-in [Codex CLI](https://developers.openai.com/codex/cli/). Copy the inner `codex-research-bridge` directory into your agent's skills folder or run these commands from the repository root.
 
 ```sh

@@ -2,6 +2,14 @@
 
 Use paths on the machine running the bridge. A Windows desktop, an SSH session, a container and a local MCP server may see different CLIs and mounts even when the account is the same. Device-code sign-in alone says nothing about local tools. Do not copy credentials or disable isolation to solve a missing mount.
 
+## Automatic CLI recovery
+
+The default policy is `CODEX_BRIDGE_REPAIR=auto`. An absent CLI or a native codex with code_mode_host enabled and no executable helper triggers recovery before inference. The bridge checks its private installation, PATH, known npm layouts, OpenAI desktop and standalone locations. Only matching CLI and host SHA-256 pairs from the pinned release and a successful version check qualify for automatic reuse. A functioning current CLI keeps its version. An invalid explicit CODEX_BIN path, ambiguous launcher or unknown feature flag does not trigger a download by itself.
+
+If needed, the bridge downloads the [official npm package](https://www.npmjs.com/package/@openai/codex) for Codex 0.179.0 from registry.npmjs.org over HTTPS. It checks the pinned SHA-512 in scripts/official.json, extracts regular files in a temporary directory, verifies both executables and installs under `~/.codex-research-bridge/`. Allow about 1 GB of free space and a few minutes for the first run. The existing CLI, PATH and account settings stay intact. A damaged private copy is preserved. Set CODEX_BRIDGE_REPAIR=local to forbid downloads or off to disable recovery before starting the CLI or MCP server. Journal --offline also suppresses downloads for that invocation.
+
+Check runtime.repair for installed or reused and runtime.entry for the chosen executable. Use that exact path for login if required. Each worker must have its own access to the account and project. If a host blocks software installation, report that restriction. Do not bypass it. A successful check does not establish model file access.
+
 ## Before spending tokens
 
 From the skill directory, run the following in the same worker and profile as the task.
