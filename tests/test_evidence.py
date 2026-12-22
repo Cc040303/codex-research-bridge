@@ -114,6 +114,52 @@ class Checks(unittest.TestCase):
             proc.return_value.stdout = b"code_mode_host stable false"
             self.assertFalse(inspect(True)["blockers"])
 
+    def test_host_lookup(self):
+        root = self.root.resolve()
+        ext = ".exe" if os.name == "nt" else ""
+        host = "codex-code-mode-host" + ext
+        cli = "codex" + ext
+
+        def make(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"mock")
+            path.chmod(0o755)
+            return path
+
+        entry = make(root / "bin" / cli)
+        extra = make(root / "other" / host)
+        resource = make(root / "codex-resources" / host)
+        with patch("runtime_check.sp.run") as proc, patch.dict(os.environ, CODEX_HOME=str(root)), \
+                patch("runtime_check.shutil.which", return_value=str(extra)):
+            proc.return_value.stdout = b"code_mode_host stable true"
+            proc.return_value.returncode = 0
+
+            def check(path=entry):
+                return runtime_check.inspect_runtime([str(path)], root, None, (), True, False)
+
+            self.assertTrue(check()["blockers"])
+            meta = root / "codex-package.json"
+            meta.write_text("{}")
+            self.assertFalse(check()["blockers"])
+            self.assertEqual(check()["host_selected"], str(resource))
+            sibling = make(entry.with_name(host))
+            self.assertEqual(check()["host_selected"], str(resource))
+            app = make(root / "CodexCLI.app/Contents/MacOS" / cli)
+            self.assertEqual(check(app)["host_selected"], str(resource))
+            with patch("runtime_check.os.access", side_effect=lambda path, mode: path != resource):
+                self.assertTrue(check()["blockers"])
+            standalone = make(root / "packages/standalone/releases/version" / cli)
+            helper = make(standalone.parent / "codex-resources" / host)
+            self.assertEqual(check(standalone)["host_selected"], str(helper))
+            if os.name == "nt":
+                win = make(root / cli)
+                self.assertTrue(check(win)["blockers"])
+                meta.write_text(json.dumps(dict(layoutVersion=1, entrypoint=cli)))
+                self.assertEqual(check(win)["host_selected"], str(resource))
+            resource.unlink()
+            self.assertEqual(check(app)["host_selected"], str(sibling))
+            self.assertFalse(check()["blockers"])
+
     def test_environment(self):
         with patch("runtime_check.platform.system",return_value="Linux"), \
              patch.dict(os.environ,WSL_DISTRO_NAME="sample",container="sample",SSH_TTY="sample"):

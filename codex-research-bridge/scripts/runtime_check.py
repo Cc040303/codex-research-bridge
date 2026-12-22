@@ -1,5 +1,6 @@
 """Local preflight. Inspect only the current worker. No model call or configuration change."""
 import importlib.util
+import json
 import os
 import platform
 from pathlib import Path
@@ -33,6 +34,44 @@ def capability(name):
     raise ValueError(f"Unknown dependency {name}. Choose word, plot, pdf, latex, git, matlab or origin.")
 
 
+def host_candidates(entry, host, root):
+    """Mirror openai/codex install-context (rust-v0.164.0-alpha.9)."""
+    folder = entry.parent
+    metadata = "codex-package.json"
+    package = None
+    if os.name == "nt" and (folder / metadata).is_file():
+        try:
+            data = json.loads((folder / metadata).read_bytes())
+            if (isinstance(data, dict) and type(data.get("layoutVersion")) is int
+                    and data["layoutVersion"] == 1 and data.get("entrypoint") == entry.name):
+                package = folder
+        except (OSError, ValueError, RecursionError):
+            pass
+    binary = folder
+    if package is None:
+        outer = None
+        if folder.name in ("bin", "codex-resources"):
+            outer = folder.parent
+        elif folder.parts[-3:] == ("CodexCLI.app", "Contents", "MacOS"):
+            outer = folder.parents[2]
+        if outer and (outer / "bin").is_dir() and (outer / metadata).is_file():
+            package = outer
+            binary = outer / "bin"
+    if package is None:
+        home = os.getenv("CODEX_HOME")
+        base = (root / home if home else Path.home() / ".codex").resolve()
+        if (base / "packages" / "standalone" / "releases") in folder.parents:
+            package = folder
+    paths = [package / "codex-resources" / host] if package else []
+    return list(dict.fromkeys(paths + [binary / host, folder / host]))
+
+
+def host_status(path):
+    if not path.is_file():
+        return "not_found"
+    return "present" if os.access(path, os.X_OK) else "not_executable"
+
+
 def inspect_runtime(cmd, root, profile, requires, file_job, writing):
     report = environment()
     issues, hints = [], []
@@ -46,12 +85,15 @@ def inspect_runtime(cmd, root, profile, requires, file_job, writing):
                 launcher = stream.read(2) == b"#!"
         except OSError:
             launcher = True
-    status = "not_found"
-    if sibling.is_file():
-        status = "present" if os.access(sibling, os.X_OK) else "not_executable"
+    candidates = [] if launcher else host_candidates(entry, host, root)
+    selected = next((path for path in candidates if path.is_file()), None)
+    status = host_status(selected) if selected else "not_found"
     path_host = shutil.which(host)
     report.update(entry=str(entry), pinned=bool(os.getenv("CODEX_BIN")), launcher=launcher,
-                  workspace=str(root), host_on_path=path_host, host_sibling=status,
+                  workspace=str(root), host_on_path=path_host, host_sibling=host_status(sibling),
+                  host_candidates=[str(path) for path in candidates],
+                  host_selected=str(selected) if selected else None,
+                  host_status="unknown" if launcher else status,
                   caller_can_list=False, caller_write_hint=os.access(root, os.W_OK),
                   dependencies={key: capability(key) for key in requires}, hints=hints, blockers=issues)
     try:
@@ -80,16 +122,16 @@ def inspect_runtime(cmd, root, profile, requires, file_job, writing):
     if launcher:
         hints.append("CLI launcher detected. Check its native package in this worker, not the launcher directory.")
     if status != "present" and report["host_feature"] != "false":
-        advice = ("Cannot confirm codex-code-mode-host beside the CLI. Check the complete matching "
-                  "installation and worker PATH or pin CODEX_BIN to the trusted complete CLI.")
-        if (file_job and not launcher and report["host_feature"] == "true" and not path_host
+        advice = ("Cannot confirm an executable codex-code-mode-host in the CLI installation. "
+                  "Check host_candidates in this worker or pin CODEX_BIN to a complete trusted CLI.")
+        if (file_job and not launcher and report["host_feature"] == "true"
                 and entry.name.lower() in ("codex", "codex.exe")):
             issues.append(advice)
         else:
             hints.append(advice)
     if report["host_feature"] == "unknown":
         hints.append("Feature list unavailable. Model file tools remain unverified.")
-    if not launcher and path_host and Path(path_host).resolve() != sibling:
+    if not launcher and path_host and (not selected or Path(path_host).resolve() != selected.resolve()):
         hints.append("PATH points to a different host directory. Verify the CLI and host belong together.")
     if report["environment_hints"]:
         hints.append("Verify project mounts and executable paths inside this worker.")
